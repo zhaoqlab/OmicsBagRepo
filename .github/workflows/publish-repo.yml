@@ -1,0 +1,48 @@
+name: Publish R package repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Install R
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y r-base-core
+
+      - name: Download package
+        run: |
+          mkdir -p site/src/contrib
+          curl --fail --location --retry 3 \
+            https://github.com/zhaoqlab/OmicsBag/releases/download/v1.0.0/OmicsBagNetworkData_1.0.0.tar.gz \
+            -o site/src/contrib/OmicsBagNetworkData_1.0.0.tar.gz
+
+      - name: Generate repository index
+        run: |
+          Rscript -e 'tools::write_PACKAGES("site/src/contrib", type = "source")'
+          touch site/.nojekyll
+          echo '<html><body><h1>OmicsBag R Package Repository</h1><a href="src/contrib/PACKAGES">Package index</a></body></html>' > site/index.html
+
+      - name: Upload repository
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Deploy repository
+        id: deployment
+        uses: actions/deploy-pages@v4
